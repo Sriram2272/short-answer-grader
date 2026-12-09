@@ -54,7 +54,7 @@ WORKDIR /app
 RUN chown app:app /app
 COPY --chown=app:app alembic.ini ./
 COPY --chown=app:app alembic ./alembic
-COPY --chown=app:app docker/entrypoint.sh /usr/local/bin/entrypoint.sh
+COPY --chmod=0755 docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 
 USER app
 EXPOSE 8000
