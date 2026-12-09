@@ -12,7 +12,7 @@ license = "MIT"
 authors = [{ name = "Dama Sri Ram" }]
 dependencies = [
     "numpy>=1.26,<3",
-    "pandas>=2.2,<3",
+    "pandas>=2.2,<4",
     "scipy>=1.11,<2",
     "scikit-learn>=1.5,<2",
     "nltk>=3.8,<4",
