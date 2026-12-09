@@ -1,0 +1,65 @@
+name: Evaluation
+
+# Benchmarks every grader and ablation on the Mohler dataset (5-fold CV grouped by question) and,
+# when ANTHROPIC_API_KEY is set, the Claude judge on a stratified sample. Results are uploaded as
+# the `eval-results` artifact and shown in the run summary.
+# Trigger: Actions -> Evaluation -> Run workflow, or add the `run-eval` label to a pull request.
+on:
+  workflow_dispatch:
+    inputs:
+      llm_sample:
+        description: Answers to grade with the LLM judge (0 = no LLM; costs money)
+        default: "300"
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+jobs:
+  evaluate:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-eval'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      LLM_SAMPLE: ${{ github.event.inputs.llm_sample || '300' }}
+      HF_HUB_DISABLE_TELEMETRY: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install (CPU PyTorch)
+        run: |
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e ".[api,ml,llm]"
+      - name: Restore cached LLM judgements (re-runs do not pay twice)
+        uses: actions/cache/restore@v4
+        with:
+          path: data/cache
+          key: llm-judgements-${{ github.run_id }}
+          restore-keys: llm-judgements-
+      - name: Run the benchmark
+        run: |
+          if [ -n "$ANTHROPIC_API_KEY" ] && [ "$LLM_SAMPLE" != "0" ]; then
+            LLM_PROVIDER=anthropic python -m grader.evaluation.harness --llm-sample "$LLM_SAMPLE"
+          else
+            python -m grader.evaluation.harness
+          fi
+      - name: Save LLM judgements
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: data/cache
+          key: llm-judgements-${{ github.run_id }}
+      - name: Summary
+        if: always()
+        run: cat reports/eval_results.md >> "$GITHUB_STEP_SUMMARY" || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: reports/
