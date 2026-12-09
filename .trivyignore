@@ -1,0 +1,7 @@
+# Accepted Trivy findings, each with a reason. Accepted by the repository owner on 2026-12-09.
+# Review whenever the base image changes.
+
+# setuptools PackageIndex path traversal. A setuptools 70.3.0 copy remains in the python:3.11-slim layers
+# (the venv's own setuptools is upgraded to a fixed version). The API never downloads packages at runtime,
+# so the vulnerable code path is unreachable.
+CVE-2025-47273
