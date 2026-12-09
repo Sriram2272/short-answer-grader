@@ -1,0 +1,35 @@
+# Render Blueprint for the API + PostgreSQL (free tier). The web UI is on Cloudflare Pages.
+# Render → New → Blueprint → pick this repository. Then set CORS_ORIGINS and the bootstrap admin
+# in the dashboard, and copy the service's deploy hook URL into the GitHub secret
+# RENDER_DEPLOY_HOOK_URL so CD redeploys on every merge to main. See docs/DEPLOYMENT.md.
+services:
+  - type: web
+    name: short-answer-grader-api
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/v1/health
+    autoDeploy: false  # deployed by the CD workflow's deploy hook after CI passes
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: short-answer-grader-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CORS_ORIGINS  # JSON list, e.g. ["https://short-answer-grader.pages.dev"]
+        sync: false
+      - key: LLM_PROVIDER  # none | anthropic | openai | azure_openai | gemini
+        value: none
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: BOOTSTRAP_ADMIN_EMAIL
+        sync: false
+      - key: BOOTSTRAP_ADMIN_PASSWORD
+        sync: false
+
+databases:
+  - name: short-answer-grader-db
+    plan: free
+    databaseName: grader
+    user: grader
