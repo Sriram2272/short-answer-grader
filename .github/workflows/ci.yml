@@ -87,6 +87,7 @@ jobs:
       - name: Audit the deployed Python dependency set
         run: |
           python -m venv /tmp/audit
+          /tmp/audit/bin/pip install --quiet --upgrade pip setuptools
           /tmp/audit/bin/pip install --quiet ".[api,onnx,llm]" pip-audit
           /tmp/audit/bin/pip-audit --skip-editable
       - name: Audit production npm dependencies
