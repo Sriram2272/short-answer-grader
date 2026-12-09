@@ -117,4 +117,5 @@ omit = ["src/grader/evaluation/transformer.py"]
 [tool.coverage.report]
 show_missing = true
 skip_covered = true
+fail_under = 85
 exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]
