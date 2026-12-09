@@ -5,7 +5,7 @@ from __future__ import annotations
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LLMProvider = Literal["none", "anthropic", "openai", "azure_openai", "gemini", "mock"]
@@ -75,6 +75,15 @@ class Settings(BaseSettings):
     # Bootstrap admin (created at startup when the users table is empty)
     bootstrap_admin_email: str | None = None
     bootstrap_admin_password: SecretStr | None = None
+
+    @field_validator("database_url")
+    @classmethod
+    def _async_driver(cls, v: str) -> str:
+        """Accept the plain ``postgres://`` URLs hosts hand out; the engine needs asyncpg."""
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+asyncpg://" + v[len(prefix) :]
+        return v
 
     @model_validator(mode="after")
     def _no_default_secret_in_prod(self) -> Settings:

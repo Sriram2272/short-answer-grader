@@ -47,7 +47,9 @@ COPY --from=builder /opt/venv /opt/venv
 COPY --from=builder /opt/models /opt/models
 COPY --from=builder /opt/artifacts /opt/artifacts
 
+# /app is writable by the app user (the SQLite fallback lives there; PostgreSQL in production).
 WORKDIR /app
+RUN chown app:app /app
 COPY --chown=app:app alembic.ini ./
 COPY --chown=app:app alembic ./alembic
 COPY --chown=app:app docker/entrypoint.sh /usr/local/bin/entrypoint.sh

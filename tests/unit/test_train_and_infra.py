@@ -101,3 +101,16 @@ def test_configure_logging_installs_one_handler():
     root = logging.getLogger()
     assert len(root.handlers) == 1 and isinstance(root.handlers[0].formatter, JsonFormatter)
     configure_logging("INFO", json_output=False)
+
+
+@pytest.mark.parametrize(
+    ("given", "expected"),
+    [
+        ("postgres://u:p@db:5432/g", "postgresql+asyncpg://u:p@db:5432/g"),
+        ("postgresql://u:p@db/g", "postgresql+asyncpg://u:p@db/g"),
+        ("postgresql+asyncpg://u:p@db/g", "postgresql+asyncpg://u:p@db/g"),
+        ("sqlite+aiosqlite:///./x.db", "sqlite+aiosqlite:///./x.db"),
+    ],
+)
+def test_database_url_gets_the_async_driver(given: str, expected: str) -> None:
+    assert Settings(database_url=given).database_url == expected
