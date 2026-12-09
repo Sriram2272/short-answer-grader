@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    env:
+      CODECOV_TOKEN: ${{ secrets.CODECOV_TOKEN }}
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      # No `ml` extra: tests use the hashing embedder and a mock LLM, so no model downloads or keys.
+      - name: Install
+        run: pip install -e ".[api,llm,dev]"
+      - name: Lint (ruff)
+        run: ruff check src tests alembic
+      - name: Format (black)
+        run: black --check src tests alembic
+      - name: Type-check (mypy, strict on core)
+        run: mypy
+      - name: Download the dataset (enables the data-marked tests)
+        run: python -c "from grader.evaluation.data import download_mohler; download_mohler()"
+      - name: Test with coverage
+        run: pytest --cov --cov-report=term-missing --cov-report=xml
+      - name: Upload coverage report
+        if: matrix.python == '3.11'
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-xml
+          path: coverage.xml
+      - name: Upload to Codecov
+        if: matrix.python == '3.11' && env.CODECOV_TOKEN != ''
+        uses: codecov/codecov-action@v5
+        with:
+          files: coverage.xml
+          token: ${{ secrets.CODECOV_TOKEN }}
+          fail_ci_if_error: false
+
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test -- --run
+      - run: npm run build
+
+  dependency-audit:
+    name: Dependency audit (pip-audit, npm audit)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+      - name: Audit the deployed Python dependency set
+        run: |
+          python -m venv /tmp/audit
+          /tmp/audit/bin/pip install --quiet --upgrade pip setuptools
+          /tmp/audit/bin/pip install --quiet ".[api,onnx,llm]" pip-audit
+          /tmp/audit/bin/pip-audit --skip-editable
+      - name: Audit production npm dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
+  docker:
+    name: Docker build + Trivy scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: docker/setup-buildx-action@v3
+      - name: Build the API image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          load: true
+          tags: short-answer-grader:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Smoke test (health endpoint)
+        run: |
+          docker run -d --name api -p 8000:8000 \
+            -e JWT_SECRET="ci-smoke-test-secret-0123456789abcdef" short-answer-grader:ci
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8000/api/v1/health && exit 0
+            sleep 2
+          done
+          docker logs api
+          exit 1
+      - name: Build the web image
+        run: docker build -t short-answer-grader-web:ci frontend
+      - name: Trivy (HIGH/CRITICAL, fixed vulnerabilities only)
+        run: |
+          for image in short-answer-grader:ci short-answer-grader-web:ci; do
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock \
+              -v "$PWD/.trivyignore:/.trivyignore:ro" aquasec/trivy:latest \
+              image --scanners vuln --severity HIGH,CRITICAL --ignore-unfixed \
+              --ignorefile /.trivyignore --exit-code 1 "$image"
+          done
