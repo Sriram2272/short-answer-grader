@@ -52,7 +52,7 @@ def cross_encoder_scores(df: pd.DataFrame, epochs: int = 3) -> np.ndarray:
         ]
         model = CrossEncoder(CROSS, num_labels=1)
         model.fit(
-            train_dataloader=DataLoader(train, shuffle=True, batch_size=16),  # type: ignore[arg-type]
+            train_dataloader=DataLoader(train, shuffle=True, batch_size=16),  # type: ignore[arg-type,unused-ignore]
             epochs=epochs,
             warmup_steps=100,
             show_progress_bar=False,

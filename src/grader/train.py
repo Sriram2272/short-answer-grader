@@ -49,7 +49,7 @@ def main() -> None:
     )
     p.add_argument("--data", type=Path, default=DEFAULT_PATH)
     p.add_argument("--out", type=Path, default=Path("artifacts"))
-    p.add_argument("--embedder", choices=["sbert", "hashing"], default="sbert")
+    p.add_argument("--embedder", choices=["sbert", "onnx", "hashing"], default="sbert")
     a = p.parse_args()
     configure_logging("INFO", json_output=False)
     print(json.dumps(train(a.data, a.out, a.embedder), indent=2))
