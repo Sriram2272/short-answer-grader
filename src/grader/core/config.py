@@ -44,6 +44,7 @@ class Settings(BaseSettings):
     access_token_minutes: int = 60
     rate_limit_default: str = "120/minute"
     rate_limit_grading: str = "30/minute"
+    rate_limit_auth: str = "10/minute"
 
     # Uploads
     max_upload_bytes: int = 5 * 1024 * 1024
