@@ -20,6 +20,7 @@ os.environ.update(
         "MODEL_DIR": "tests/.artifacts-none",
         "RATE_LIMIT_DEFAULT": "1000/minute",
         "RATE_LIMIT_GRADING": "1000/minute",
+        "RATE_LIMIT_AUTH": "1000/minute",
     }
 )
 os.environ.pop("REDIS_URL", None)
