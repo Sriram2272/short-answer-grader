@@ -78,7 +78,7 @@ select = ["E", "F", "W", "I", "B", "UP", "N", "S", "SIM", "RUF", "ASYNC"]
 ignore = ["E501", "RUF001", "RUF002", "RUF003", "N803", "N806", "N818"]  # X: ML convention; domain error names read better without "Error"
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "S105", "S106", "S311"]
+"tests/**" = ["S101", "S105", "S106", "S107", "S311"]
 "alembic/**" = ["N999"]
 
 [tool.mypy]
@@ -106,6 +106,8 @@ markers = [
 [tool.coverage.run]
 source = ["grader"]
 branch = true
+# Colab-only: fine-tunes a cross-encoder on a GPU; not runnable in CI.
+omit = ["src/grader/evaluation/transformer.py"]
 
 [tool.coverage.report]
 show_missing = true
