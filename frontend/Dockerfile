@@ -9,7 +9,7 @@ ARG VITE_API_URL=http://localhost:8000
 ENV VITE_API_URL=$VITE_API_URL
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:stable-alpine AS runtime
+FROM nginxinc/nginx-unprivileged:mainline-alpine AS runtime
 # Apply Alpine security updates on top of the base image.
 USER root
 RUN apk upgrade --no-cache
