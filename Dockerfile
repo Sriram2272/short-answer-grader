@@ -41,7 +41,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PORT=8000
 
 # Patch the base image's own packaging tools (they are not used at runtime, but scanners flag them).
-RUN /usr/local/bin/python -m pip install --no-cache-dir --upgrade pip setuptools \n    && groupadd --system --gid 10001 app \
+RUN /usr/local/bin/python -m pip install --no-cache-dir --upgrade pip setuptools \
+    && groupadd --system --gid 10001 app \
     && useradd --system --uid 10001 --gid app --home-dir /app --shell /usr/sbin/nologin app
 
 COPY --from=builder /opt/venv /opt/venv
