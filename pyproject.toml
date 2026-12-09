@@ -40,7 +40,7 @@ api = [
 # Embeddings: install exactly one of `ml` (PyTorch, for training/evaluation) or `onnx` (the
 # deployed image). They cannot share an environment: their huggingface-hub ranges do not overlap.
 ml = [
-    "sentence-transformers>=3.0,<6",
+    "sentence-transformers>=3.0,<7",
 ]
 onnx = [
     "fastembed>=0.7,<1",
