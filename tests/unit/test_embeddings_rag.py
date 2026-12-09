@@ -92,3 +92,30 @@ def test_index_returns_the_most_similar_chunk(embedder):
     hits = idx.search("What is a stack? last in first out", k=1, min_score=0.0)
     assert hits[0].chunk.id == 0
     assert idx.search("") == [] and VectorIndex(embedder).search("x") == []
+
+
+def test_build_embedder_selects_each_kind(monkeypatch):
+    from grader.ml import embeddings as emb
+
+    assert isinstance(build_embedder("sbert", "m").inner, emb.SBERTEmbedder)
+    assert isinstance(build_embedder("onnx", "m").inner, emb.OnnxEmbedder)
+
+
+def test_onnx_embedder_normalises_rows(monkeypatch):
+    import sys
+    import types
+
+    from grader.ml.embeddings import OnnxEmbedder
+
+    class FakeTextEmbedding:
+        def __init__(self, model_name):
+            self.model_name = model_name
+
+        def embed(self, texts, batch_size=64):
+            return [np.array([3.0, 4.0]) * (i + 1) for i, _ in enumerate(texts)] + []
+
+    monkeypatch.setitem(
+        sys.modules, "fastembed", types.SimpleNamespace(TextEmbedding=FakeTextEmbedding)
+    )
+    v = OnnxEmbedder("m").encode(["a", "b"])
+    assert v.dtype == np.float32 and np.allclose(np.linalg.norm(v, axis=1), 1.0)

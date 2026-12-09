@@ -64,6 +64,28 @@ class SBERTEmbedder:
         return np.asarray(out, dtype=np.float32)
 
 
+class OnnxEmbedder:
+    """The same sentence-transformers model run with ONNX Runtime (fastembed): no PyTorch.
+
+    Used in the deployed image, where PyTorch would not fit a small instance's memory. Its vectors
+    match ``SBERTEmbedder``'s to within float rounding (checked in docs/EVALUATION.md).
+    """
+
+    def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2") -> None:
+        self.name = model_name  # same name: the cache and stored chunk vectors stay interchangeable
+        self._model: Any = None
+
+    def encode(self, texts: Sequence[str]) -> Vectors:
+        if self._model is None:
+            from fastembed import TextEmbedding
+
+            self._model = TextEmbedding(model_name=self.name)
+        vecs = np.asarray(list(self._model.embed(list(texts), batch_size=64)), dtype=np.float32)
+        norms = np.linalg.norm(vecs, axis=1, keepdims=True)
+        out: Vectors = (vecs / np.where(norms > 0, norms, 1.0)).astype(np.float32)
+        return out
+
+
 class HashingEmbedder:
     """Character 3-5-gram hashing vectors: deterministic, offline, surface similarity only."""
 
@@ -124,5 +146,11 @@ def cosine_rows(a: Vectors, b: Vectors) -> NDArray[np.float64]:
 def build_embedder(
     kind: str, model_name: str, cache: EmbeddingCache | None = None
 ) -> CachedEmbedder:
-    inner: Embedder = SBERTEmbedder(model_name) if kind == "sbert" else HashingEmbedder()
+    inner: Embedder
+    if kind == "sbert":
+        inner = SBERTEmbedder(model_name)
+    elif kind == "onnx":
+        inner = OnnxEmbedder(model_name)
+    else:
+        inner = HashingEmbedder()
     return CachedEmbedder(inner, cache)

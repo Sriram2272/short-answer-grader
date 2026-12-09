@@ -22,6 +22,9 @@ artifacts/
 *.db
 *.sqlite3
 
+# Logs
+*.log
+
 # Notebooks
 .ipynb_checkpoints/
 

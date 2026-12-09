@@ -9,7 +9,7 @@ from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 LLMProvider = Literal["none", "anthropic", "openai", "azure_openai", "gemini", "mock"]
-EmbedderKind = Literal["sbert", "hashing"]
+EmbedderKind = Literal["sbert", "onnx", "hashing"]
 
 
 class GradingWeights(BaseSettings):
