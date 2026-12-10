@@ -1,5 +1,10 @@
 import type {
   AdHocGradeRequest,
+  AdminCreateUser,
+  AdminStatsOut,
+  AdminUserUpdate,
+  HealthOut,
+  Role,
   AnalyticsOut,
   BatchJobOut,
   DocumentOut,
@@ -269,5 +274,29 @@ export const api = {
   },
   draft(body: DraftRequest): Promise<DraftOut> {
     return request('/materials/draft', { method: 'POST', json: body });
+  },
+
+  health(): Promise<HealthOut> {
+    return request('/health', { auth: false });
+  },
+
+  // Admin
+  adminStats(): Promise<AdminStatsOut> {
+    return request('/admin/stats');
+  },
+  adminListUsers(filters: { q?: string; role?: Role } = {}): Promise<UserOut[]> {
+    return request('/admin/users', { query: { limit: 200, ...filters } });
+  },
+  adminCreateUser(body: AdminCreateUser): Promise<UserOut> {
+    return request('/admin/users', { method: 'POST', json: body });
+  },
+  adminUpdateUser(id: number, body: AdminUserUpdate): Promise<UserOut> {
+    return request(`/admin/users/${id}`, { method: 'PATCH', json: body });
+  },
+  adminResetPassword(id: number, password: string): Promise<void> {
+    return request(`/admin/users/${id}/password`, { method: 'POST', json: { password } });
+  },
+  adminDeleteUser(id: number): Promise<void> {
+    return request(`/admin/users/${id}`, { method: 'DELETE' });
   },
 };

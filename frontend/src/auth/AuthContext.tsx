@@ -83,5 +83,12 @@ export function isStaff(role: Role | undefined): boolean {
 }
 
 export function homePath(role: Role): string {
+  if (role === 'admin') return '/admin';
   return isStaff(role) ? '/teacher/questions' : '/student/questions';
+}
+
+/** URL prefixes a role may be sent back to after logging in. */
+export function roleAreas(role: Role): string[] {
+  if (role === 'admin') return ['/admin', '/teacher'];
+  return isStaff(role) ? ['/teacher'] : ['/student'];
 }

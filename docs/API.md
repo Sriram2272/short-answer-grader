@@ -14,7 +14,7 @@ judge), trimmed only where marked with `…`.
 
 | Role | Can |
 |---|---|
-| `admin` | manage users (`/admin/users`), plus everything a teacher can |
+| `admin` | the admin dashboard and user management (below), plus everything a teacher can |
 | `teacher` | create questions and rubrics, grade in the sandbox, upload batches and course material, review and override grades, view analytics |
 | `student` | list published questions (without reference answers or rubrics), submit answers, read their own results |
 
@@ -31,6 +31,19 @@ curl -X POST localhost:8000/api/v1/auth/token \
 ```json
 { "access_token": "eyJhbGciOiJIUzI1NiIs…", "token_type": "bearer", "expires_in": 3600 }
 ```
+
+## Admin
+
+| Method and path | Does |
+|---|---|
+| `GET /admin/stats` | users by role, questions, submissions, review and override counts, injection flags, batch jobs by status, mean score, submissions per day for 14 days, recent activity |
+| `GET /admin/users?q=&role=` | list users, searching email or name and filtering by role; each user has `last_login_at` |
+| `POST /admin/users` | create a user with any role |
+| `PATCH /admin/users/{id}` | change `full_name`, `role` or `is_active` (deactivated users cannot log in) |
+| `POST /admin/users/{id}/password` | set a new password |
+| `DELETE /admin/users/{id}` | delete a user; a teacher's questions and their answers go too |
+
+Admins cannot demote, deactivate or delete their own account (422), so a site never loses its last admin by accident.
 
 ## Create a question with a rubric
 

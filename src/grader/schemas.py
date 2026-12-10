@@ -51,10 +51,49 @@ class UserOut(ORM):
     role: Role
     is_active: bool
     created_at: datetime
+    last_login_at: datetime | None = None
 
 
 class AdminCreateUser(RegisterRequest):
     role: Literal["admin", "teacher", "student"] = "teacher"  # type: ignore[assignment]
+
+
+class AdminUserUpdate(BaseModel):
+    full_name: str | None = Field(None, max_length=200)
+    role: Literal["admin", "teacher", "student"] | None = None
+    is_active: bool | None = None
+
+
+class AdminPasswordReset(BaseModel):
+    password: str = Field(min_length=8, max_length=72, description="8-72 characters")
+
+
+class DailyCount(BaseModel):
+    date: str = Field(description="YYYY-MM-DD (UTC)")
+    count: int
+
+
+class ActivityItem(BaseModel):
+    kind: Literal["user", "submission"]
+    at: datetime
+    text: str
+    needs_review: bool = False
+
+
+class AdminStatsOut(BaseModel):
+    users_total: int
+    users_active: int
+    users_by_role: dict[str, int]
+    questions: int
+    submissions: int
+    needs_review: int
+    overridden: int
+    injection_flagged: int
+    documents: int
+    batch_jobs: dict[str, int]
+    mean_score: float | None = Field(description="Mean final score as a fraction of max marks")
+    submissions_per_day: list[DailyCount] = Field(description="Last 14 days, oldest first")
+    recent_activity: list[ActivityItem]
 
 
 # ---------------------------------------------------------------- questions & rubric
