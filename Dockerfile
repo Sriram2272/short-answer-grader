@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1.7
-# Multi-stage build for the API. The runtime image has no compilers and no PyTorch: embeddings run
+# Multi-stage build for the API. Math libraries are pinned to one thread: containers often report the
+# host's CPU count while getting a fraction of one CPU, and OpenMP oversubscription then stalls training.
+# The runtime image has no compilers and no PyTorch: embeddings run
 # on ONNX Runtime (fastembed), and the model artifacts are trained at build time from the pinned,
 # checksum-verified dataset, so nothing binary is committed to the repository.
 
@@ -9,6 +11,10 @@ FROM python:3.11-slim AS builder
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
     FASTEMBED_CACHE_PATH=/opt/models \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    LOKY_MAX_CPU_COUNT=1 \
     PATH=/opt/venv/bin:$PATH
 
 RUN python -m venv /opt/venv && pip install --upgrade pip setuptools
@@ -38,6 +44,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     EMBEDDER=onnx \
     MODEL_DIR=/opt/artifacts \
     ENVIRONMENT=prod \
+    OMP_NUM_THREADS=1 \
+    OPENBLAS_NUM_THREADS=1 \
+    MKL_NUM_THREADS=1 \
+    LOKY_MAX_CPU_COUNT=1 \
     PORT=8000
 
 # Patch OS packages and the base image's packaging tools (unused at runtime, but scanners flag them).
