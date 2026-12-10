@@ -4,6 +4,7 @@ import { homePath, useAuth } from './auth/AuthContext';
 import { RequireRole } from './auth/RequireRole';
 import { Layout } from './components/Layout';
 import { Spinner } from './components/ui';
+import { ADMIN_CONSOLE } from './lib/mode';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { MaterialsPage } from './pages/teacher/MaterialsPage';
@@ -33,7 +34,10 @@ export function App() {
   return (
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
+      <Route
+        path="/register"
+        element={ADMIN_CONSOLE ? <Navigate to="/login" replace /> : <RegisterPage />}
+      />
 
       <Route element={<RequireRole roles={['admin']} />}>
         <Route element={<Layout />}>

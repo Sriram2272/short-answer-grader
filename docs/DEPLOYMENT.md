@@ -81,3 +81,12 @@ Client-side routes work on reload because `frontend/public/_redirects` sends unk
   it for health checks.
 * **Scaling**: batch jobs run inside the API process, so run one worker per container. To scale out, move
   `run_job` to a Redis-backed worker (see [ARCHITECTURE.md](ARCHITECTURE.md#batch-jobs)).
+
+## Admin console site
+
+The same frontend build also serves a separate admin console. Build it with `VITE_APP_MODE=admin`
+(plus the usual `VITE_API_URL`): the login page then accepts administrators only, hides the demo
+accounts and disables registration. On Render this is a second static site
+(`admin-short-answer-grader`) from the same repo and `frontend` root; add its URL to the API's
+`CORS_ORIGINS`. Create the first admin with `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`
+on the API service.

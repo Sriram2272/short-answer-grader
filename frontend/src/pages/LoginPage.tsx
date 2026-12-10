@@ -4,6 +4,7 @@ import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
 import { homePath, roleAreas, useAuth } from '../auth/AuthContext';
 import { ErrorAlert, inputClass } from '../components/ui';
+import { ADMIN_CONSOLE } from '../lib/mode';
 
 const REMEMBER_KEY = 'sag.rememberEmail';
 
@@ -84,7 +85,7 @@ function EyeIcon({ open }: { open: boolean }) {
 }
 
 export function LoginPage() {
-  const { user, login } = useAuth();
+  const { user, login, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
@@ -106,6 +107,11 @@ export function LoginPage() {
     setError(null);
     try {
       const me = await login(email.trim(), password);
+      if (ADMIN_CONSOLE && me.role !== 'admin') {
+        logout();
+        setError('This console is for administrators only. Teachers and students use the main site.');
+        return;
+      }
       if (remember) localStorage.setItem(REMEMBER_KEY, email.trim());
       else localStorage.removeItem(REMEMBER_KEY);
       // Only return to the previous page if it belongs to this role's area.
@@ -172,8 +178,19 @@ export function LoginPage() {
             <span className="text-lg font-semibold text-indigo-900">Short Answer Grader</span>
           </div>
           <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-lg">
-            <h1 className="text-2xl font-bold tracking-tight">Welcome back</h1>
-            <p className="mt-1 text-sm text-slate-600">Log in as a teacher, student or administrator.</p>
+            {ADMIN_CONSOLE && (
+              <span className="mb-3 inline-block rounded-full bg-violet-100 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-violet-800">
+                Admin console
+              </span>
+            )}
+            <h1 className="text-2xl font-bold tracking-tight">
+              {ADMIN_CONSOLE ? 'Administrator login' : 'Welcome back'}
+            </h1>
+            <p className="mt-1 text-sm text-slate-600">
+              {ADMIN_CONSOLE
+                ? 'Manage users, monitor grading and check system health.'
+                : 'Log in as a teacher, student or administrator.'}
+            </p>
             <div className="mt-3">
               <ServerBadge state={server} />
             </div>
@@ -253,6 +270,8 @@ export function LoginPage() {
               </button>
             </form>
 
+            {!ADMIN_CONSOLE && (
+            <>
             <div className="mt-6">
               <div className="relative text-center text-xs text-slate-500">
                 <span className="relative z-10 bg-white px-2">or try a demo account</span>
@@ -282,9 +301,13 @@ export function LoginPage() {
                 Create one
               </Link>
             </p>
+            </>
+            )}
           </div>
           <p className="mt-4 text-center text-xs text-slate-500">
-            Admin accounts are created by an existing administrator.
+            {ADMIN_CONSOLE
+              ? 'Authorised administrators only.'
+              : 'Admin accounts are created by an existing administrator.'}
           </p>
         </div>
       </section>
