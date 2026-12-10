@@ -6,7 +6,7 @@
 # checksum-verified dataset, so nothing binary is committed to the repository.
 
 # ---------------------------------------------------------------- builder
-FROM python:3.11-slim AS builder
+FROM python:3.13-slim AS builder
 
 ENV PIP_NO_CACHE_DIR=1 \
     PIP_DISABLE_PIP_VERSION_CHECK=1 \
@@ -34,7 +34,7 @@ RUN python -m grader.train --embedder onnx --out /opt/artifacts --data data/raw/
     && rm -rf data
 
 # ---------------------------------------------------------------- runtime
-FROM python:3.11-slim AS runtime
+FROM python:3.13-slim AS runtime
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
