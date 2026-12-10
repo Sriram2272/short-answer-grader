@@ -16,6 +16,9 @@ import { MySubmissionsPage } from './pages/student/MySubmissionsPage';
 import { StudentQuestionsPage } from './pages/student/StudentQuestionsPage';
 
 // Recharts is large; load the analytics page (the only chart user) on demand.
+const AdminPage = lazy(() =>
+  import('./pages/admin/AdminPage').then((m) => ({ default: m.AdminPage })),
+);
 const AnalyticsPage = lazy(() =>
   import('./pages/teacher/AnalyticsPage').then((m) => ({ default: m.AnalyticsPage })),
 );
@@ -31,6 +34,16 @@ export function App() {
     <Routes>
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
+
+      <Route element={<RequireRole roles={['admin']} />}>
+        <Route element={<Layout />}>
+          <Route path="/admin" element={
+              <Suspense fallback={<Spinner label="Loading admin dashboard" />}>
+                <AdminPage />
+              </Suspense>
+            } />
+        </Route>
+      </Route>
 
       <Route element={<RequireRole roles={['teacher', 'admin']} />}>
         <Route element={<Layout />}>

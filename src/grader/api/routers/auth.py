@@ -84,5 +84,8 @@ async def admin_list_users(
     session: SessionDep,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
+    q: Annotated[str | None, Query(max_length=200, description="Search email or name")] = None,
+    role: Role | None = None,
 ) -> list[UserOut]:
-    return [UserOut.model_validate(u) for u in await UserRepository(session).find(limit, offset)]
+    users = await UserRepository(session).find(limit, offset, q=q, role=role)
+    return [UserOut.model_validate(u) for u in users]

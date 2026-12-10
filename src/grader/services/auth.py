@@ -9,7 +9,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from ..core.config import Settings
 from ..core.errors import AuthenticationFailed, ConflictError
 from ..core.security import create_access_token, hash_password, verify_password
-from ..db.models import Role, User
+from ..db.models import Role, User, utcnow
 from ..repositories import UserRepository
 
 log = logging.getLogger(__name__)
@@ -35,6 +35,8 @@ class AuthService:
         ok = verify_password(password, user.hashed_password if user else _DUMMY_HASH)
         if user is None or not ok or not user.is_active:
             raise AuthenticationFailed("incorrect email or password")
+        user.last_login_at = utcnow()
+        await self.s.commit()
         return create_access_token(
             str(user.id),
             user.role.value,

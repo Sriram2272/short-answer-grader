@@ -34,6 +34,54 @@ export interface UserOut {
   role: Role;
   is_active: boolean;
   created_at: string;
+  last_login_at?: string | null;
+}
+
+export interface AdminCreateUser {
+  email: string;
+  password: string;
+  full_name?: string;
+  role: Role;
+}
+
+export interface AdminUserUpdate {
+  full_name?: string;
+  role?: Role;
+  is_active?: boolean;
+}
+
+export interface ActivityItem {
+  kind: 'user' | 'submission';
+  at: string;
+  text: string;
+  needs_review: boolean;
+}
+
+export interface AdminStatsOut {
+  users_total: number;
+  users_active: number;
+  users_by_role: Record<Role, number>;
+  questions: number;
+  submissions: number;
+  needs_review: number;
+  overridden: number;
+  injection_flagged: number;
+  documents: number;
+  batch_jobs: Partial<Record<JobStatus, number>>;
+  mean_score: number | null;
+  submissions_per_day: { date: string; count: number }[];
+  recent_activity: ActivityItem[];
+}
+
+export interface HealthOut {
+  status: 'ok' | 'degraded';
+  version: string;
+  database: boolean;
+  cache: string;
+  embedder: string;
+  llm_provider: string;
+  classical_model: boolean;
+  fusion: string;
 }
 
 export interface RegisterRequest {

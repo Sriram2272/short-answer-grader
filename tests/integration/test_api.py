@@ -85,6 +85,74 @@ async def test_non_admin_cannot_use_admin_routes(api, client):
     h = await api.user("t@example.com")
     r = await client.get(f"{P}/admin/users", headers=h)
     assert r.status_code == 403 and r.json()["error"]["code"] == "permission_denied"
+    assert (await client.get(f"{P}/admin/stats", headers=h)).status_code == 403
+    assert (await client.delete(f"{P}/admin/users/1", headers=h)).status_code == 403
+
+
+async def _admin(client) -> dict[str, str]:
+    r = await client.post(
+        f"{P}/auth/token", data={"username": "admin@example.com", "password": "adminpass123"}
+    )
+    return {"Authorization": f"Bearer {r.json()['access_token']}"}
+
+
+async def test_admin_stats_counts_users_questions_and_submissions(api, client):
+    t = await api.user("t@example.com")
+    s = await api.user("s@example.com", role="student")
+    q = await api.question(t)
+    r = await client.post(
+        f"{P}/questions/{q['id']}/submissions",
+        json={"answer": "A stack is last in first out; push and pop at the top."},
+        headers=s,
+    )
+    assert r.status_code == 201, r.text
+    a = await _admin(client)
+    st = (await client.get(f"{P}/admin/stats", headers=a)).json()
+    assert st["users_total"] == 3 and st["users_active"] == 3
+    assert st["users_by_role"] == {"admin": 1, "teacher": 1, "student": 1}
+    assert st["questions"] == 1 and st["submissions"] == 1
+    assert len(st["submissions_per_day"]) == 14 and st["submissions_per_day"][-1]["count"] == 1
+    assert 0 <= st["mean_score"] <= 1
+    kinds = {x["kind"] for x in st["recent_activity"]}
+    assert kinds == {"user", "submission"}
+
+
+async def test_admin_manages_users(api, client):
+    await api.user("t@example.com")
+    a = await _admin(client)
+    users = (await client.get(f"{P}/admin/users", params={"q": "t@ex"}, headers=a)).json()
+    assert [u["email"] for u in users] == ["t@example.com"]
+    assert users[0]["last_login_at"] is not None
+    uid = users[0]["id"]
+    teachers = (await client.get(f"{P}/admin/users", params={"role": "teacher"}, headers=a)).json()
+    assert len(teachers) == 1
+
+    r = await client.patch(
+        f"{P}/admin/users/{uid}", json={"role": "student", "full_name": "Tee"}, headers=a
+    )
+    assert r.status_code == 200 and r.json()["role"] == "student" and r.json()["full_name"] == "Tee"
+
+    r = await client.post(
+        f"{P}/admin/users/{uid}/password", json={"password": "newpass456"}, headers=a
+    )
+    assert r.status_code == 204
+    login = {"username": "t@example.com", "password": "newpass456"}
+    assert (await client.post(f"{P}/auth/token", data=login)).status_code == 200
+
+    await client.patch(f"{P}/admin/users/{uid}", json={"is_active": False}, headers=a)
+    assert (await client.post(f"{P}/auth/token", data=login)).status_code == 401
+
+    assert (await client.delete(f"{P}/admin/users/{uid}", headers=a)).status_code == 204
+    assert (await client.delete(f"{P}/admin/users/{uid}", headers=a)).status_code == 404
+
+
+async def test_admin_cannot_lock_themselves_out(client):
+    a = await _admin(client)
+    me = (await client.get(f"{P}/auth/me", headers=a)).json()["id"]
+    for body in ({"role": "teacher"}, {"is_active": False}):
+        r = await client.patch(f"{P}/admin/users/{me}", json=body, headers=a)
+        assert r.status_code == 422
+    assert (await client.delete(f"{P}/admin/users/{me}", headers=a)).status_code == 422
 
 
 # ------------------------------------------------------------------ questions

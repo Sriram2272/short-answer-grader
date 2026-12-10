@@ -9,6 +9,8 @@ const TEACHER_LINKS = [
   { to: '/teacher/materials', label: 'Course material' },
 ];
 
+const ADMIN_LINKS = [{ to: '/admin', label: 'Admin' }, ...TEACHER_LINKS];
+
 const STUDENT_LINKS = [
   { to: '/student/questions', label: 'Questions' },
   { to: '/student/submissions', label: 'My submissions' },
@@ -17,7 +19,8 @@ const STUDENT_LINKS = [
 export function Layout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
-  const links = isStaff(user?.role) ? TEACHER_LINKS : STUDENT_LINKS;
+  const links =
+    user?.role === 'admin' ? ADMIN_LINKS : isStaff(user?.role) ? TEACHER_LINKS : STUDENT_LINKS;
 
   return (
     <div className="min-h-screen">

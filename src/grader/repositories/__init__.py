@@ -6,7 +6,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from ..db.models import (
@@ -45,12 +45,89 @@ class UserRepository:
     async def count(self) -> int:
         return int((await self.s.execute(select(func.count(User.id)))).scalar_one())
 
-    async def find(self, limit: int, offset: int) -> Sequence[User]:
-        return (
-            (await self.s.execute(select(User).order_by(User.id).limit(limit).offset(offset)))
-            .scalars()
-            .all()
+    async def find(
+        self, limit: int, offset: int, q: str | None = None, role: Role | None = None
+    ) -> Sequence[User]:
+        stmt = select(User)
+        if q:
+            like = f"%{q.lower()}%"
+            stmt = stmt.where(
+                or_(func.lower(User.email).like(like), func.lower(User.full_name).like(like))
+            )
+        if role is not None:
+            stmt = stmt.where(User.role == role)
+        stmt = stmt.order_by(User.id).limit(limit).offset(offset)
+        return (await self.s.execute(stmt)).scalars().all()
+
+    async def delete(self, user: User) -> None:
+        await self.s.delete(user)
+
+
+class AdminStatsRepository:
+    """Site-wide counts for the admin dashboard."""
+
+    def __init__(self, s: AsyncSession) -> None:
+        self.s = s
+
+    async def _count(self, *where: Any, model: Any = Submission) -> int:
+        stmt = select(func.count()).select_from(model)
+        if where:
+            stmt = stmt.where(*where)
+        return int((await self.s.execute(stmt)).scalar_one())
+
+    async def users_by_role(self) -> dict[str, int]:
+        rows = await self.s.execute(select(User.role, func.count(User.id)).group_by(User.role))
+        return {r.value: int(n) for r, n in rows.all()}
+
+    async def active_users(self) -> int:
+        return await self._count(User.is_active.is_(True), model=User)
+
+    async def questions(self) -> int:
+        return await self._count(model=Question)
+
+    async def documents(self) -> int:
+        return await self._count(model=Document)
+
+    async def submissions(self, *where: Any) -> int:
+        return await self._count(*where)
+
+    async def batch_jobs_by_status(self) -> dict[str, int]:
+        rows = await self.s.execute(
+            select(BatchJob.status, func.count(BatchJob.id)).group_by(BatchJob.status)
         )
+        return {st.value: int(n) for st, n in rows.all()}
+
+    async def mean_score(self) -> float | None:
+        score = func.coalesce(Submission.final_score, Submission.auto_score)
+        stmt = select(func.avg(score / Submission.max_marks)).where(
+            score.is_not(None), Submission.max_marks > 0
+        )
+        v = (await self.s.execute(stmt)).scalar_one()
+        return None if v is None else float(v)
+
+    async def submission_times_since(self, since: datetime) -> Sequence[datetime]:
+        stmt = select(Submission.created_at).where(Submission.created_at >= since)
+        return (await self.s.execute(stmt)).scalars().all()
+
+    async def recent_submissions(self, limit: int) -> Sequence[Any]:
+        stmt = (
+            select(
+                Submission.created_at,
+                Submission.needs_review,
+                Submission.student_ref,
+                Question.title,
+                User.email,
+            )
+            .join(Question, Submission.question_id == Question.id)
+            .outerjoin(User, Submission.student_id == User.id)
+            .order_by(Submission.created_at.desc())
+            .limit(limit)
+        )
+        return (await self.s.execute(stmt)).all()
+
+    async def recent_users(self, limit: int) -> Sequence[User]:
+        stmt = select(User).order_by(User.created_at.desc()).limit(limit)
+        return (await self.s.execute(stmt)).scalars().all()
 
 
 class QuestionRepository:

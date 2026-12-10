@@ -18,7 +18,7 @@ from ..services.batch import recover_stale_jobs
 from ..services.engine import build_engine
 from . import middleware
 from .limits import limiter
-from .routers import auth, batch, grading, materials, questions, system
+from .routers import admin, auth, batch, grading, materials, questions, system
 
 DESCRIPTION = """
 Hybrid automatic short-answer grading.
@@ -76,6 +76,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     for r in (
         system.router,
         auth.router,
+        admin.router,
         questions.router,
         grading.router,
         batch.router,
