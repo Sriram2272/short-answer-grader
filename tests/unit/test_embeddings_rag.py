@@ -119,3 +119,35 @@ def test_onnx_embedder_normalises_rows(monkeypatch):
     )
     v = OnnxEmbedder("m").encode(["a", "b"])
     assert v.dtype == np.float32 and np.allclose(np.linalg.norm(v, axis=1), 1.0)
+
+
+def test_onnx_embedder_loads_the_model_once_under_concurrent_use(monkeypatch):
+    """Batch grading calls encode from several threads; only one model copy may be loaded."""
+    import sys
+    import threading
+    import time
+    import types
+
+    from grader.ml.embeddings import OnnxEmbedder
+
+    created: list[object] = []
+
+    class FakeTextEmbedding:
+        def __init__(self, model_name: str) -> None:
+            time.sleep(0.05)  # widen the race window
+            created.append(self)
+
+        def embed(self, texts, batch_size=64):
+            return [np.ones(4, dtype=np.float32) for _ in texts]
+
+    monkeypatch.setitem(
+        sys.modules, "fastembed", types.SimpleNamespace(TextEmbedding=FakeTextEmbedding)
+    )
+    emb = OnnxEmbedder()
+    threads = [threading.Thread(target=emb.encode, args=(["a", "b"],)) for _ in range(8)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    assert len(created) == 1
+    assert np.allclose(np.linalg.norm(emb.encode(["x"]), axis=1), 1.0)

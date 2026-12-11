@@ -8,6 +8,7 @@ overlap only, so evaluation numbers always come from SBERT.
 from __future__ import annotations
 
 import hashlib
+import threading
 from collections.abc import Sequence
 from typing import Any, Protocol
 
@@ -47,20 +48,27 @@ class MemoryEmbeddingCache:
 
 
 class SBERTEmbedder:
-    """sentence-transformers model, loaded lazily on first use."""
+    """sentence-transformers model, loaded lazily on first use.
+
+    Callers run ``encode`` from several threads at once (batch grading). The lock makes sure the
+    model is loaded exactly once and that only one inference runs at a time, which keeps memory
+    flat on a small instance.
+    """
 
     def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2") -> None:
         self.name = model_name
         self._model: Any = None
+        self._lock = threading.Lock()
 
     def encode(self, texts: Sequence[str]) -> Vectors:
-        if self._model is None:
-            from sentence_transformers import SentenceTransformer
+        with self._lock:
+            if self._model is None:
+                from sentence_transformers import SentenceTransformer
 
-            self._model = SentenceTransformer(self.name, device="cpu")
-        out = self._model.encode(
-            list(texts), batch_size=64, normalize_embeddings=True, show_progress_bar=False
-        )
+                self._model = SentenceTransformer(self.name, device="cpu")
+            out = self._model.encode(
+                list(texts), batch_size=64, normalize_embeddings=True, show_progress_bar=False
+            )
         return np.asarray(out, dtype=np.float32)
 
 
@@ -74,13 +82,15 @@ class OnnxEmbedder:
     def __init__(self, model_name: str = "sentence-transformers/all-MiniLM-L6-v2") -> None:
         self.name = model_name  # same name: the cache and stored chunk vectors stay interchangeable
         self._model: Any = None
+        self._lock = threading.Lock()  # one load, one inference at a time (see SBERTEmbedder)
 
     def encode(self, texts: Sequence[str]) -> Vectors:
-        if self._model is None:
-            from fastembed import TextEmbedding
+        with self._lock:
+            if self._model is None:
+                from fastembed import TextEmbedding
 
-            self._model = TextEmbedding(model_name=self.name)
-        vecs = np.asarray(list(self._model.embed(list(texts), batch_size=64)), dtype=np.float32)
+                self._model = TextEmbedding(model_name=self.name)
+            vecs = np.asarray(list(self._model.embed(list(texts), batch_size=64)), dtype=np.float32)
         norms = np.linalg.norm(vecs, axis=1, keepdims=True)
         out: Vectors = (vecs / np.where(norms > 0, norms, 1.0)).astype(np.float32)
         return out
