@@ -4,6 +4,7 @@ import { Button } from './ui';
 
 const TEACHER_LINKS = [
   { to: '/teacher/questions', label: 'Questions' },
+  { to: '/teacher/papers', label: 'Question papers' },
   { to: '/teacher/review', label: 'Review queue' },
   { to: '/teacher/analytics', label: 'Analytics' },
   { to: '/teacher/materials', label: 'Course material' },
@@ -12,6 +13,7 @@ const TEACHER_LINKS = [
 const ADMIN_LINKS = [{ to: '/admin', label: 'Admin' }, ...TEACHER_LINKS];
 
 const STUDENT_LINKS = [
+  { to: '/student/papers', label: 'Question papers' },
   { to: '/student/questions', label: 'Questions' },
   { to: '/student/submissions', label: 'My submissions' },
 ];

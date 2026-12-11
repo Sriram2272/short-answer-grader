@@ -1,10 +1,14 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../../api/client';
 import { Card, ErrorAlert, PageHeader, Spinner, formatDate, formatScore } from '../../components/ui';
+import { SubjectBadge, SubjectTabs } from '../../components/SubjectSelect';
 import { useAsync } from '../../lib/useAsync';
 
 export function QuestionsPage() {
-  const { data, error, loading } = useAsync(() => api.listQuestions(), []);
+  const { data: all, error, loading } = useAsync(() => api.listQuestions(), []);
+  const [subject, setSubject] = useState<number | null>(null);
+  const data = all?.filter((q) => subject === null || q.subject?.id === subject);
 
   return (
     <>
@@ -19,6 +23,7 @@ export function QuestionsPage() {
           </Link>
         }
       />
+      <SubjectTabs items={(all ?? []).map((q) => q.subject)} value={subject} onChange={setSubject} />
       <ErrorAlert message={error} />
       {loading && <Spinner label="Loading questions" />}
       {data && data.length === 0 && (
@@ -46,6 +51,7 @@ export function QuestionsPage() {
                     {q.is_published ? 'Published' : 'Draft'}
                   </span>
                 </div>
+                <SubjectBadge subject={q.subject} />
                 <p className="mt-1 line-clamp-2 text-sm text-slate-700">{q.prompt}</p>
                 <p className="mt-2 text-xs text-slate-600">
                   {formatScore(q.max_marks)} marks · {q.rubric.length} rubric point

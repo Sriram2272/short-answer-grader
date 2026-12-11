@@ -14,9 +14,11 @@ from ..db.models import (
     Document,
     DocumentChunk,
     JobStatus,
+    Paper,
     Question,
     Role,
     RubricPointRow,
+    Subject,
     Submission,
     User,
 )
@@ -144,9 +146,18 @@ class QuestionRepository:
         return q
 
     async def find(
-        self, owner_id: int | None, published_only: bool, limit: int, offset: int
+        self,
+        owner_id: int | None,
+        published_only: bool,
+        limit: int,
+        offset: int,
+        subject_id: int | None = None,
     ) -> Sequence[Question]:
         stmt = select(Question).order_by(Question.id.desc()).limit(limit).offset(offset)
+        if subject_id is not None:
+            stmt = stmt.where(Question.subject_id == subject_id)
+        if published_only:
+            stmt = stmt.where(Question.paper_id.is_(None))  # paper questions are taken as a paper
         if owner_id is not None:
             stmt = stmt.where(Question.owner_id == owner_id)
         if published_only:
@@ -285,3 +296,78 @@ class DocumentRepository:
             .order_by(DocumentChunk.id)
         )
         return [(c, f) for c, f in (await self.s.execute(stmt)).all()]
+
+
+class SubjectRepository:
+    def __init__(self, s: AsyncSession) -> None:
+        self.s = s
+
+    async def get(self, subject_id: int) -> Subject | None:
+        return await self.s.get(Subject, subject_id)
+
+    async def by_code(self, code: str) -> Subject | None:
+        stmt = select(Subject).where(func.upper(Subject.code) == code.upper())
+        return (await self.s.execute(stmt)).scalar_one_or_none()
+
+    async def add(self, subject: Subject) -> Subject:
+        self.s.add(subject)
+        await self.s.flush()
+        return subject
+
+    async def find(self) -> Sequence[Subject]:
+        return (await self.s.execute(select(Subject).order_by(Subject.code))).scalars().all()
+
+    async def counts(self, model: type[Question] | type[Paper]) -> dict[int, int]:
+        stmt = select(model.subject_id, func.count()).group_by(model.subject_id)
+        if model is Question:
+            stmt = stmt.where(Question.paper_id.is_(None))
+        return {int(k): int(n) for k, n in (await self.s.execute(stmt)).all() if k is not None}
+
+    async def delete(self, subject: Subject) -> None:
+        for model in (Question, Paper):
+            await self.s.execute(
+                update(model).where(model.subject_id == subject.id).values(subject_id=None)
+            )
+        await self.s.delete(subject)
+
+
+class PaperRepository:
+    def __init__(self, s: AsyncSession) -> None:
+        self.s = s
+
+    async def get(self, paper_id: int) -> Paper | None:
+        return await self.s.get(Paper, paper_id, populate_existing=True)
+
+    async def add(self, paper: Paper) -> Paper:
+        self.s.add(paper)
+        await self.s.flush()
+        return paper
+
+    async def find(
+        self, owner_id: int | None, published_only: bool, subject_id: int | None
+    ) -> Sequence[Paper]:
+        stmt = select(Paper).order_by(Paper.id.desc()).limit(200)
+        if owner_id is not None:
+            stmt = stmt.where(Paper.owner_id == owner_id)
+        if published_only:
+            stmt = stmt.where(Paper.is_published.is_(True))
+        if subject_id is not None:
+            stmt = stmt.where(Paper.subject_id == subject_id)
+        return (await self.s.execute(stmt)).scalars().all()
+
+    async def delete(self, paper: Paper) -> None:
+        await self.s.delete(paper)
+
+    async def submissions(
+        self, question_ids: Sequence[int], student_id: int | None = None
+    ) -> Sequence[tuple[Submission, str | None, str | None]]:
+        """(submission, student email, student name) for these questions, oldest first."""
+        stmt = (
+            select(Submission, User.email, User.full_name)
+            .outerjoin(User, Submission.student_id == User.id)
+            .where(Submission.question_id.in_(question_ids))
+            .order_by(Submission.id)
+        )
+        if student_id is not None:
+            stmt = stmt.where(Submission.student_id == student_id)
+        return [(sub, e, n) for sub, e, n in (await self.s.execute(stmt)).all()]

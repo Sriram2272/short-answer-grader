@@ -4,6 +4,12 @@ import type {
   AdminStatsOut,
   AdminUserUpdate,
   HealthOut,
+  PaperOut,
+  PaperResultOut,
+  PaperResultsOut,
+  PaperStudentOut,
+  PaperSummary,
+  SubjectOut,
   Role,
   AnalyticsOut,
   BatchJobOut,
@@ -299,6 +305,50 @@ export const api = {
   },
   draft(body: DraftRequest): Promise<DraftOut> {
     return request('/materials/draft', { method: 'POST', json: body });
+  },
+
+  // Subjects and question papers
+  listSubjects(): Promise<SubjectOut[]> {
+    return request('/subjects');
+  },
+  createSubject(code: string, name: string): Promise<SubjectOut> {
+    return request('/subjects', { method: 'POST', json: { code, name } });
+  },
+  listPapers(subjectId?: number): Promise<PaperSummary[]> {
+    return request('/papers', { query: { subject_id: subjectId } });
+  },
+  getPaper(id: number): Promise<PaperOut> {
+    return request(`/papers/${id}`);
+  },
+  getStudentPaper(id: number): Promise<PaperStudentOut> {
+    return request(`/papers/${id}`);
+  },
+  uploadPaper(file: File, subjectId?: number, title?: string): Promise<PaperOut> {
+    const form = fileForm(file);
+    if (subjectId) form.append('subject_id', String(subjectId));
+    if (title) form.append('title', title);
+    return request('/papers/upload', { method: 'POST', form });
+  },
+  updatePaper(id: number, body: { is_published?: boolean; subject_id?: number | null }): Promise<PaperOut> {
+    return request(`/papers/${id}`, { method: 'PATCH', json: body });
+  },
+  deletePaper(id: number): Promise<void> {
+    return request(`/papers/${id}`, { method: 'DELETE' });
+  },
+  submitPaper(id: number, answers: { question_id: number; answer: string }[]): Promise<PaperResultOut> {
+    return request(`/papers/${id}/submissions`, { method: 'POST', json: { answers } });
+  },
+  myPaperResult(id: number): Promise<PaperResultOut> {
+    return request(`/papers/${id}/my-result`);
+  },
+  paperResults(id: number): Promise<PaperResultsOut> {
+    return request(`/papers/${id}/results`);
+  },
+  acceptPaper(id: number): Promise<{ accepted: number }> {
+    return request(`/papers/${id}/accept`, { method: 'POST' });
+  },
+  batchPaper(id: number, file: File): Promise<BatchJobOut[]> {
+    return request(`/papers/${id}/batch`, { method: 'POST', form: fileForm(file) });
   },
 
   health(): Promise<HealthOut> {

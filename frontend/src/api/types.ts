@@ -106,6 +106,7 @@ export interface RubricPointOut {
 }
 
 export interface QuestionCreate {
+  subject_id?: number | null;
   title: string;
   prompt: string;
   reference_answer: string;
@@ -120,6 +121,9 @@ export type QuestionUpdate = Partial<{ [K in keyof QuestionCreate]: QuestionCrea
 export interface QuestionOut {
   id: number;
   owner_id: number;
+  subject_id?: number | null;
+  subject?: SubjectRef | null;
+  paper_id?: number | null;
   title: string;
   prompt: string;
   reference_answer: string;
@@ -132,6 +136,8 @@ export interface QuestionOut {
 
 export interface QuestionStudentView {
   id: number;
+  subject_id?: number | null;
+  subject?: SubjectRef | null;
   title: string;
   prompt: string;
   max_marks: number;
@@ -286,4 +292,77 @@ export interface SubmissionFilters {
   batch_job_id?: number;
   limit?: number;
   offset?: number;
+}
+
+export interface SubjectRef {
+  id: number;
+  code: string;
+  name: string;
+}
+
+export interface SubjectOut extends SubjectRef {
+  questions: number;
+  papers: number;
+}
+
+export interface PaperSummary {
+  id: number;
+  title: string;
+  instructions: string;
+  subject: SubjectRef | null;
+  is_published: boolean;
+  question_count: number;
+  total_marks: number;
+  created_at: string;
+}
+
+export interface PaperOut extends PaperSummary {
+  questions: QuestionOut[];
+}
+
+export interface PaperStudentOut extends PaperSummary {
+  questions: QuestionStudentView[];
+}
+
+export interface PaperResultItem {
+  question_id: number;
+  number: number;
+  prompt: string;
+  max_marks: number;
+  score: number | null;
+  under_review: boolean;
+  answered: boolean;
+  feedback: string[];
+}
+
+export interface PaperResultOut {
+  paper_id: number;
+  title: string;
+  total: number;
+  out_of: number;
+  percentage: number;
+  pending_review: number;
+  submitted: boolean;
+  items: PaperResultItem[];
+}
+
+export interface StudentResultRow {
+  student: string;
+  scores: (number | null)[];
+  total: number;
+  out_of: number;
+  percentage: number;
+  answered: number;
+  pending_review: number;
+}
+
+export interface PaperResultsOut {
+  paper_id: number;
+  title: string;
+  question_marks: number[];
+  out_of: number;
+  students: StudentResultRow[];
+  average: number | null;
+  highest: number | null;
+  lowest: number | null;
 }

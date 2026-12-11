@@ -13,6 +13,10 @@ import { QuestionFormPage } from './pages/teacher/QuestionFormPage';
 import { QuestionsPage } from './pages/teacher/QuestionsPage';
 import { ReviewQueuePage } from './pages/teacher/ReviewQueuePage';
 import { AnswerPage } from './pages/student/AnswerPage';
+import { StudentPapersPage } from './pages/student/StudentPapersPage';
+import { TakePaperPage } from './pages/student/TakePaperPage';
+import { PaperDetailPage } from './pages/teacher/PaperDetailPage';
+import { PapersPage } from './pages/teacher/PapersPage';
 import { MySubmissionsPage } from './pages/student/MySubmissionsPage';
 import { StudentQuestionsPage } from './pages/student/StudentQuestionsPage';
 
@@ -55,6 +59,8 @@ export function App() {
           <Route path="/teacher/questions/new" element={<QuestionFormPage />} />
           <Route path="/teacher/questions/:id" element={<QuestionDetailPage />} />
           <Route path="/teacher/questions/:id/edit" element={<QuestionFormPage />} />
+          <Route path="/teacher/papers" element={<PapersPage />} />
+          <Route path="/teacher/papers/:id" element={<PaperDetailPage />} />
           <Route path="/teacher/review" element={<ReviewQueuePage />} />
           <Route path="/teacher/analytics" element={
               <Suspense fallback={<Spinner label="Loading analytics" />}>
@@ -69,6 +75,8 @@ export function App() {
         <Route element={<Layout />}>
           <Route path="/student/questions" element={<StudentQuestionsPage />} />
           <Route path="/student/questions/:id" element={<AnswerPage />} />
+          <Route path="/student/papers" element={<StudentPapersPage />} />
+          <Route path="/student/papers/:id" element={<TakePaperPage />} />
           <Route path="/student/submissions" element={<MySubmissionsPage />} />
         </Route>
       </Route>
