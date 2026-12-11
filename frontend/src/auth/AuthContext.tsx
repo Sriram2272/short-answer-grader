@@ -1,15 +1,16 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { api, onUnauthorized, tokenStore } from '../api/client';
+import type { SecurityCheck } from '../api/client';
 import type { RegisterRequest, Role, UserOut } from '../api/types';
 
 interface AuthState {
   user: UserOut | null;
   /** True while the stored token is being checked on first load. */
   loading: boolean;
-  login(email: string, password: string, turnstileToken?: string): Promise<UserOut>;
+  login(email: string, password: string, check?: SecurityCheck): Promise<UserOut>;
   /** Creates the account; returns null when the user must then log in (security check on). */
-  register(body: RegisterRequest, turnstileToken?: string): Promise<UserOut | null>;
+  register(body: RegisterRequest, check?: SecurityCheck): Promise<UserOut | null>;
   logout(): void;
 }
 
@@ -49,8 +50,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     };
   }, [logout]);
 
-  const login = useCallback(async (email: string, password: string, turnstileToken?: string) => {
-    const tok = await api.login(email, password, turnstileToken);
+  const login = useCallback(async (email: string, password: string, check?: SecurityCheck) => {
+    const tok = await api.login(email, password, check);
     tokenStore.set(tok.access_token, tok.expires_in);
     const me = await api.me();
     setUser(me);
@@ -58,10 +59,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const register = useCallback(
-    async (body: RegisterRequest, turnstileToken?: string) => {
-      await api.register(body, turnstileToken);
-      // A Turnstile token is single use, so with the check on the user logs in separately.
-      if (turnstileToken) return null;
+    async (body: RegisterRequest, check?: SecurityCheck) => {
+      await api.register(body, check);
+      // Human checks are single use, so with one on the user logs in separately.
+      if (check?.turnstileToken || check?.captchaId) return null;
       return login(body.email, body.password);
     },
     [login],

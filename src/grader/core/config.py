@@ -78,6 +78,8 @@ class Settings(BaseSettings):
 
     # Cloudflare Turnstile on login and registration (off when unset)
     turnstile_secret_key: SecretStr | None = None
+    # Built-in image captcha on login and registration
+    captcha_enabled: bool = False
 
     @field_validator("database_url")
     @classmethod

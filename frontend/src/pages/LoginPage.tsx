@@ -7,6 +7,8 @@ import { ErrorAlert, inputClass } from '../components/ui';
 import { ADMIN_CONSOLE } from '../lib/mode';
 import { TURNSTILE_SITE_KEY, Turnstile } from '../components/Turnstile';
 import type { TurnstileHandle } from '../components/Turnstile';
+import { ImageCaptcha } from '../components/ImageCaptcha';
+import type { CaptchaValue, ImageCaptchaHandle } from '../components/ImageCaptcha';
 
 const REMEMBER_KEY = 'sag.rememberEmail';
 
@@ -104,6 +106,14 @@ export function LoginPage() {
   const [busy, setBusy] = useState(false);
   const [captcha, setCaptcha] = useState('');
   const captchaRef = useRef<TurnstileHandle>(null);
+  const [imgCaptcha, setImgCaptcha] = useState<CaptchaValue>({ enabled: false, id: '', answer: '' });
+  const imgCaptchaRef = useRef<ImageCaptchaHandle>(null);
+  const check = {
+    turnstileToken: captcha || undefined,
+    captchaId: imgCaptcha.enabled ? imgCaptcha.id : undefined,
+    captchaAnswer: imgCaptcha.enabled ? imgCaptcha.answer : undefined,
+  };
+  const checkReady = (!TURNSTILE_SITE_KEY || !!captcha) && (!imgCaptcha.enabled || imgCaptcha.answer.length === 5);
 
   if (user) return <Navigate to={homePath(user.role)} replace />;
 
@@ -112,11 +122,12 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      const me = await login(email.trim(), password, captcha || undefined);
+      const me = await login(email.trim(), password, check);
       if (ADMIN_CONSOLE && me.role !== 'admin') {
         logout();
         setError('This console is for administrators only. Teachers and students use the main site.');
         captchaRef.current?.reset();
+      imgCaptchaRef.current?.reset();
         return;
       }
       if (remember) localStorage.setItem(REMEMBER_KEY, email.trim());
@@ -127,6 +138,7 @@ export function LoginPage() {
     } catch (err) {
       setError(errorMessage(err));
       captchaRef.current?.reset();
+      imgCaptchaRef.current?.reset();
     } finally {
       setBusy(false);
     }
@@ -271,10 +283,11 @@ export function LoginPage() {
                   Forgot password? Ask your admin.
                 </span>
               </div>
-              <Turnstile ref={captchaRef} onToken={setCaptcha} onError={setError} />
+              <ImageCaptcha ref={imgCaptchaRef} onChange={setImgCaptcha} />
+        <Turnstile ref={captchaRef} onToken={setCaptcha} onError={setError} />
               <button
                 type="submit"
-                disabled={busy || (!!TURNSTILE_SITE_KEY && !captcha)}
+                disabled={busy || !checkReady}
                 className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-indigo-300"
               >
                 {busy && (

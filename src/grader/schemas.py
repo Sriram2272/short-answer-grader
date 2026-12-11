@@ -44,6 +44,12 @@ class TokenResponse(BaseModel):
     expires_in: int = Field(description="Lifetime in seconds")
 
 
+class CaptchaOut(BaseModel):
+    enabled: bool = Field(description="Whether login and registration require the captcha")
+    captcha_id: str = Field(description="Send back in the X-Captcha-Id header")
+    image: str = Field(description="PNG data URL to show the user")
+
+
 class UserOut(ORM):
     id: int
     email: str

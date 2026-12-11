@@ -197,24 +197,38 @@ function fileForm(file: File): FormData {
   return fd;
 }
 
-function turnstileHeader(token?: string): Record<string, string> {
-  return token ? { 'X-Turnstile-Token': token } : {};
+/** Human checks sent with login and registration. */
+export interface SecurityCheck {
+  turnstileToken?: string;
+  captchaId?: string;
+  captchaAnswer?: string;
+}
+
+function securityHeaders(check: SecurityCheck = {}): Record<string, string> {
+  const h: Record<string, string> = {};
+  if (check.turnstileToken) h['X-Turnstile-Token'] = check.turnstileToken;
+  if (check.captchaId) h['X-Captcha-Id'] = check.captchaId;
+  if (check.captchaAnswer) h['X-Captcha-Answer'] = check.captchaAnswer;
+  return h;
 }
 
 // ------------------------------------------------------------------ endpoints
 
 export const api = {
-  login(email: string, password: string, turnstileToken?: string): Promise<TokenResponse> {
+  login(email: string, password: string, check?: SecurityCheck): Promise<TokenResponse> {
     const form = new URLSearchParams({ username: email, password });
-    return request('/auth/token', { method: 'POST', form, auth: false, headers: turnstileHeader(turnstileToken) });
+    return request('/auth/token', { method: 'POST', form, auth: false, headers: securityHeaders(check) });
   },
-  register(body: RegisterRequest, turnstileToken?: string): Promise<UserOut> {
+  register(body: RegisterRequest, check?: SecurityCheck): Promise<UserOut> {
     return request('/auth/register', {
       method: 'POST',
       json: body,
       auth: false,
-      headers: turnstileHeader(turnstileToken),
+      headers: securityHeaders(check),
     });
+  },
+  captcha(): Promise<{ enabled: boolean; captcha_id: string; image: string }> {
+    return request('/auth/captcha', { auth: false });
   },
   me(): Promise<UserOut> {
     return request('/auth/me');
