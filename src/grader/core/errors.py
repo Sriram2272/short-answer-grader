@@ -38,6 +38,11 @@ class PermissionDenied(AppError):
     code = "permission_denied"
 
 
+class CaptchaFailed(AppError):
+    status_code = 403
+    code = "captcha_failed"
+
+
 class PayloadTooLarge(AppError):
     status_code = 413
     code = "payload_too_large"

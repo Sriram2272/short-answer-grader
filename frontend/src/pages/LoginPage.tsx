@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { FormEvent, KeyboardEvent } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { api, errorMessage } from '../api/client';
 import { homePath, roleAreas, useAuth } from '../auth/AuthContext';
 import { ErrorAlert, inputClass } from '../components/ui';
 import { ADMIN_CONSOLE } from '../lib/mode';
+import { TURNSTILE_SITE_KEY, Turnstile } from '../components/Turnstile';
+import type { TurnstileHandle } from '../components/Turnstile';
 
 const REMEMBER_KEY = 'sag.rememberEmail';
 
@@ -88,16 +90,20 @@ export function LoginPage() {
   const { user, login, logout } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from;
+  const state = location.state as { from?: string; registeredEmail?: string } | null;
+  const from = state?.from;
+  const registered = state?.registeredEmail;
   const server = useServerStatus();
 
-  const [email, setEmail] = useState(() => localStorage.getItem(REMEMBER_KEY) ?? '');
+  const [email, setEmail] = useState(() => registered ?? localStorage.getItem(REMEMBER_KEY) ?? '');
   const [password, setPassword] = useState('');
   const [remember, setRemember] = useState(() => localStorage.getItem(REMEMBER_KEY) !== null);
   const [showPassword, setShowPassword] = useState(false);
   const [capsLock, setCapsLock] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState('');
+  const captchaRef = useRef<TurnstileHandle>(null);
 
   if (user) return <Navigate to={homePath(user.role)} replace />;
 
@@ -106,10 +112,11 @@ export function LoginPage() {
     setBusy(true);
     setError(null);
     try {
-      const me = await login(email.trim(), password);
+      const me = await login(email.trim(), password, captcha || undefined);
       if (ADMIN_CONSOLE && me.role !== 'admin') {
         logout();
         setError('This console is for administrators only. Teachers and students use the main site.');
+        captchaRef.current?.reset();
         return;
       }
       if (remember) localStorage.setItem(REMEMBER_KEY, email.trim());
@@ -119,6 +126,7 @@ export function LoginPage() {
       navigate(allowed ? from : homePath(me.role), { replace: true });
     } catch (err) {
       setError(errorMessage(err));
+      captchaRef.current?.reset();
     } finally {
       setBusy(false);
     }
@@ -196,6 +204,11 @@ export function LoginPage() {
             </div>
 
             <form onSubmit={onSubmit} className="mt-6 space-y-4">
+              {registered && !error && (
+                <p role="status" className="rounded-md border border-emerald-300 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+                  Account created. Log in to continue.
+                </p>
+              )}
               <ErrorAlert message={error} />
               <div className="space-y-1">
                 <label htmlFor="email" className="block text-sm font-medium text-slate-700">
@@ -258,9 +271,10 @@ export function LoginPage() {
                   Forgot password? Ask your admin.
                 </span>
               </div>
+              <Turnstile ref={captchaRef} onToken={setCaptcha} onError={setError} />
               <button
                 type="submit"
-                disabled={busy}
+                disabled={busy || (!!TURNSTILE_SITE_KEY && !captcha)}
                 className="flex w-full items-center justify-center gap-2 rounded-lg bg-indigo-700 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-800 disabled:cursor-not-allowed disabled:bg-indigo-300"
               >
                 {busy && (

@@ -493,3 +493,35 @@ async def test_validation_errors_use_the_envelope(api, client):
 async def test_unknown_route_uses_the_envelope(client):
     r = await client.get(f"{P}/nope")
     assert r.status_code == 404 and r.json()["error"]["code"] == "http_error"
+
+
+async def test_turnstile_guards_login_and_register_when_enabled(settings, monkeypatch):
+    import httpx as _httpx
+
+    from grader.api.main import create_app
+    from grader.services import turnstile
+
+    calls: list[str] = []
+
+    async def fake_verify(settings, token, ip, client=None):
+        calls.append(token or "")
+        if settings.turnstile_secret_key and token != "good":
+            raise turnstile.CaptchaFailed("security check failed")
+
+    monkeypatch.setattr("grader.api.routers.auth.verify_turnstile", fake_verify)
+    settings.turnstile_secret_key = "secret"  # type: ignore[assignment]
+    app = create_app(settings)
+    async with (
+        app.router.lifespan_context(app),
+        _httpx.AsyncClient(transport=_httpx.ASGITransport(app=app), base_url="http://test") as c,
+    ):
+        body = {"email": "x@example.com", "password": "password123"}
+        r = await c.post(f"{P}/auth/register", json=body)
+        assert r.status_code == 403 and r.json()["error"]["code"] == "captcha_failed"
+        r = await c.post(f"{P}/auth/register", json=body, headers={"X-Turnstile-Token": "good"})
+        assert r.status_code == 201
+        form = {"username": "x@example.com", "password": "password123"}
+        assert (await c.post(f"{P}/auth/token", data=form)).status_code == 403
+        r = await c.post(f"{P}/auth/token", data=form, headers={"X-Turnstile-Token": "good"})
+        assert r.status_code == 200
+    assert calls == ["", "good", "", "good"]

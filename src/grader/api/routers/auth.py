@@ -2,31 +2,49 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request, status
+from fastapi import APIRouter, Depends, Header, Query, Request, status
 from fastapi.security import OAuth2PasswordRequestForm
 
 from ...db.models import Role
 from ...repositories import UserRepository
 from ...schemas import AdminCreateUser, RegisterRequest, TokenResponse, UserOut
 from ...services.auth import AuthService
+from ...services.turnstile import verify_turnstile
 from ..deps import Admin, CurrentUser, SessionDep, SettingsDep
 from ..limits import AUTH_LIMIT, limiter
 from ..responses import errors
 
 router = APIRouter(tags=["auth"])
 
+TurnstileHeader = Annotated[
+    str | None,
+    Header(
+        alias="X-Turnstile-Token",
+        description="Cloudflare Turnstile token; required when the server has Turnstile enabled",
+    ),
+]
+
+
+def _client_ip(request: Request) -> str | None:
+    return request.client.host if request.client else None
+
 
 @router.post(
     "/auth/register",
     response_model=UserOut,
     status_code=status.HTTP_201_CREATED,
-    responses=errors(409, 422),
+    responses=errors(403, 409, 422),
     summary="Create a teacher or student account",
 )
 @limiter.limit(AUTH_LIMIT)
 async def register(
-    request: Request, body: RegisterRequest, session: SessionDep, settings: SettingsDep
+    request: Request,
+    body: RegisterRequest,
+    session: SessionDep,
+    settings: SettingsDep,
+    turnstile_token: TurnstileHeader = None,
 ) -> UserOut:
+    await verify_turnstile(settings, turnstile_token, _client_ip(request))
     user = await AuthService(session, settings).register(
         body.email, body.password, Role(body.role), body.full_name
     )
@@ -36,7 +54,7 @@ async def register(
 @router.post(
     "/auth/token",
     response_model=TokenResponse,
-    responses=errors(401, 422),
+    responses=errors(401, 403, 422),
     summary="Log in (OAuth2 password flow): form fields `username` (email) and `password`",
 )
 @limiter.limit(AUTH_LIMIT)
@@ -45,7 +63,9 @@ async def token(
     form: Annotated[OAuth2PasswordRequestForm, Depends()],
     session: SessionDep,
     settings: SettingsDep,
+    turnstile_token: TurnstileHeader = None,
 ) -> TokenResponse:
+    await verify_turnstile(settings, turnstile_token, _client_ip(request))
     access, ttl = await AuthService(session, settings).login(form.username, form.password)
     return TokenResponse(access_token=access, expires_in=ttl)
 
