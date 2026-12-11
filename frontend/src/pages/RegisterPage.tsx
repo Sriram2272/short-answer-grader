@@ -1,9 +1,11 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { errorMessage } from '../api/client';
 import { homePath, useAuth } from '../auth/AuthContext';
 import { Button, ErrorAlert, Field, inputClass } from '../components/ui';
+import { TURNSTILE_SITE_KEY, Turnstile } from '../components/Turnstile';
+import type { TurnstileHandle } from '../components/Turnstile';
 import { AuthShell } from './AuthShell';
 
 export function RegisterPage() {
@@ -15,6 +17,8 @@ export function RegisterPage() {
   const [role, setRole] = useState<'teacher' | 'student'>('student');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [captcha, setCaptcha] = useState('');
+  const captchaRef = useRef<TurnstileHandle>(null);
 
   if (user) return <Navigate to={homePath(user.role)} replace />;
 
@@ -23,10 +27,12 @@ export function RegisterPage() {
     setBusy(true);
     setError(null);
     try {
-      const me = await register({ email, password, full_name: fullName.trim(), role });
-      navigate(homePath(me.role), { replace: true });
+      const me = await register({ email, password, full_name: fullName.trim(), role }, captcha || undefined);
+      if (me) navigate(homePath(me.role), { replace: true });
+      else navigate('/login', { replace: true, state: { registeredEmail: email.trim() } });
     } catch (err) {
       setError(errorMessage(err));
+      captchaRef.current?.reset();
     } finally {
       setBusy(false);
     }
@@ -87,7 +93,8 @@ export function RegisterPage() {
             ))}
           </div>
         </fieldset>
-        <Button type="submit" className="w-full" disabled={busy}>
+        <Turnstile ref={captchaRef} onToken={setCaptcha} onError={setError} />
+        <Button type="submit" className="w-full" disabled={busy || (!!TURNSTILE_SITE_KEY && !captcha)}>
           {busy ? 'Creating account…' : 'Register'}
         </Button>
       </form>

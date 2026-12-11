@@ -36,6 +36,7 @@ api = [
     "python-multipart>=0.0.9",
     "email-validator>=2.1",
     "pypdf>=4.2",  # course-material uploads
+    "httpx>=0.27",  # Cloudflare Turnstile verification
 ]
 # Embeddings: install exactly one of `ml` (PyTorch, for training/evaluation) or `onnx` (the
 # deployed image). They cannot share an environment: their huggingface-hub ranges do not overlap.

@@ -117,6 +117,8 @@ interface RequestOptions {
   form?: URLSearchParams | FormData;
   /** Send the bearer token (default true). */
   auth?: boolean;
+  /** Extra request headers. */
+  headers?: Record<string, string>;
 }
 
 function buildUrl(path: string, query?: Query): string {
@@ -153,7 +155,7 @@ async function parseError(res: Response): Promise<ApiError> {
 
 export async function request<T>(path: string, opts: RequestOptions = {}): Promise<T> {
   const { method = 'GET', query, json, form, auth = true } = opts;
-  const headers: Record<string, string> = { Accept: 'application/json' };
+  const headers: Record<string, string> = { Accept: 'application/json', ...opts.headers };
   let body: BodyInit | undefined;
   if (json !== undefined) {
     headers['Content-Type'] = 'application/json';
@@ -195,15 +197,24 @@ function fileForm(file: File): FormData {
   return fd;
 }
 
+function turnstileHeader(token?: string): Record<string, string> {
+  return token ? { 'X-Turnstile-Token': token } : {};
+}
+
 // ------------------------------------------------------------------ endpoints
 
 export const api = {
-  login(email: string, password: string): Promise<TokenResponse> {
+  login(email: string, password: string, turnstileToken?: string): Promise<TokenResponse> {
     const form = new URLSearchParams({ username: email, password });
-    return request('/auth/token', { method: 'POST', form, auth: false });
+    return request('/auth/token', { method: 'POST', form, auth: false, headers: turnstileHeader(turnstileToken) });
   },
-  register(body: RegisterRequest): Promise<UserOut> {
-    return request('/auth/register', { method: 'POST', json: body, auth: false });
+  register(body: RegisterRequest, turnstileToken?: string): Promise<UserOut> {
+    return request('/auth/register', {
+      method: 'POST',
+      json: body,
+      auth: false,
+      headers: turnstileHeader(turnstileToken),
+    });
   },
   me(): Promise<UserOut> {
     return request('/auth/me');

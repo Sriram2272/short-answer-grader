@@ -76,6 +76,9 @@ class Settings(BaseSettings):
     bootstrap_admin_email: str | None = None
     bootstrap_admin_password: SecretStr | None = None
 
+    # Cloudflare Turnstile on login and registration (off when unset)
+    turnstile_secret_key: SecretStr | None = None
+
     @field_validator("database_url")
     @classmethod
     def _async_driver(cls, v: str) -> str:

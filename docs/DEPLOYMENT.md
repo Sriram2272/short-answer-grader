@@ -90,3 +90,16 @@ accounts and disables registration. On Render this is a second static site
 (`admin-short-answer-grader`) from the same repo and `frontend` root; add its URL to the API's
 `CORS_ORIGINS`. Create the first admin with `BOOTSTRAP_ADMIN_EMAIL` and `BOOTSTRAP_ADMIN_PASSWORD`
 on the API service.
+
+## Cloudflare Turnstile (login and registration)
+
+Create a Turnstile widget in the Cloudflare dashboard (Turnstile → Add widget) with the site
+hostnames, then set:
+
+| Service | Variable | Value |
+|---|---|---|
+| API | `TURNSTILE_SECRET_KEY` | the widget's secret key |
+| Main and admin static sites | `VITE_TURNSTILE_SITE_KEY` | the widget's site key |
+
+The API then rejects `POST /auth/token` and `POST /auth/register` (403 `captcha_failed`) unless the
+`X-Turnstile-Token` header holds a token Cloudflare confirms. With neither variable set, nothing changes.
