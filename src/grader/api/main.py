@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -48,6 +49,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         app.state.settings = settings
         app.state.session_factory = factory
         app.state.engine = build_engine(settings)
+        if settings.embedder == "onnx":
+            # Load the model now, not inside the first request or batch job.
+            await asyncio.to_thread(app.state.engine.embedder.encode, ["warm up"])
         await bootstrap_admin(factory, settings)
         await recover_stale_jobs(factory)
         yield
