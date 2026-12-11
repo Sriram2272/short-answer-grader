@@ -36,8 +36,9 @@ async def list_questions(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
     mine: bool = False,
+    subject_id: int | None = None,
 ) -> list[QuestionOut] | list[QuestionStudentView]:
-    qs = await QuestionService(session).find(user, limit, offset, mine)
+    qs = await QuestionService(session).find(user, limit, offset, mine, subject_id)
     if user.role == Role.student:
         return [QuestionStudentView.model_validate(q) for q in qs]
     return [QuestionOut.model_validate(q) for q in qs]

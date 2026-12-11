@@ -207,3 +207,30 @@ curl localhost:8000/api/v1/health
   "embedder": "sentence-transformers/all-MiniLM-L6-v2", "llm_provider": "none",
   "classical_model": true, "fusion": "learned" }
 ```
+
+## Subjects and question papers
+
+| Method and path | Does |
+|---|---|
+| `GET /subjects`, `POST /subjects` | list subjects with counts; add one (teacher) |
+| `GET /questions?subject_id=` | questions of one subject |
+| `POST /papers/upload` | create a paper from a `.txt`, `.md`, `.pdf` or `.docx` file (form fields `file`, optional `subject_id`, `title`) |
+| `PATCH /papers/{id}` | publish, unpublish or re-classify |
+| `POST /papers/{id}/submissions` | a student answers the whole paper |
+| `GET /papers/{id}/my-result` | the student's total; scores awaiting review are not counted yet |
+| `GET /papers/{id}/results` | teacher: every student's marks per question, total, average |
+| `POST /papers/{id}/batch` | grade a class: CSV with `student_ref,q1,q2,...` |
+| `POST /papers/{id}/accept` | accept all automatic scores awaiting review |
+
+Question paper layout (a model answer is required, because grading compares against it):
+
+```
+Title: Mid Term 1
+Subject: CSB306 - Natural Language Processing
+
+Q1. What is tokenization? [4 marks]
+Answer: Tokenization splits text into units called tokens.
+Points:
+- Splits text into smaller units (2)
+- The units are called tokens (2)
+```

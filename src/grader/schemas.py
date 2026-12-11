@@ -119,7 +119,24 @@ class RubricPointOut(ORM):
     keywords: list[str]
 
 
+class SubjectCreate(BaseModel):
+    code: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
+    name: ShortText
+
+
+class SubjectRef(ORM):
+    id: int
+    code: str
+    name: str
+
+
+class SubjectOut(SubjectRef):
+    questions: int = 0
+    papers: int = 0
+
+
 class QuestionCreate(BaseModel):
+    subject_id: int | None = None
     title: ShortText
     prompt: Text
     reference_answer: Text
@@ -146,6 +163,7 @@ class QuestionCreate(BaseModel):
 
 
 class QuestionUpdate(BaseModel):
+    subject_id: int | None = None
     title: ShortText | None = None
     prompt: Text | None = None
     reference_answer: Text | None = None
@@ -158,6 +176,9 @@ class QuestionUpdate(BaseModel):
 class QuestionOut(ORM):
     id: int
     owner_id: int
+    subject_id: int | None = None
+    subject: SubjectRef | None = None
+    paper_id: int | None = None
     title: str
     prompt: str
     reference_answer: str
@@ -172,6 +193,8 @@ class QuestionStudentView(ORM):
     """What a student sees: no reference answer, no rubric details."""
 
     id: int
+    subject_id: int | None = None
+    subject: SubjectRef | None = None
     title: str
     prompt: str
     max_marks: float
@@ -339,3 +362,86 @@ class HealthOut(BaseModel):
     llm_provider: str
     classical_model: bool
     fusion: str
+
+
+# ---------------------------------------------------------------- question papers
+class PaperUpdate(BaseModel):
+    title: ShortText | None = None
+    subject_id: int | None = None
+    instructions: str | None = Field(None, max_length=2000)
+    is_published: bool | None = None
+
+
+class PaperSummary(ORM):
+    id: int
+    title: str
+    instructions: str
+    subject: SubjectRef | None
+    is_published: bool
+    question_count: int
+    total_marks: float
+    created_at: datetime
+
+
+class PaperOut(PaperSummary):
+    questions: list[QuestionOut]
+
+
+class PaperStudentOut(PaperSummary):
+    questions: list[QuestionStudentView]
+
+
+class PaperAnswer(BaseModel):
+    question_id: int
+    answer: str = Field("", max_length=5000)
+
+
+class PaperSubmit(BaseModel):
+    answers: list[PaperAnswer] = Field(min_length=1, max_length=50)
+
+
+class PaperResultItem(BaseModel):
+    question_id: int
+    number: int
+    prompt: str
+    max_marks: float
+    score: float | None = Field(None, description="None while unanswered or awaiting review")
+    under_review: bool = False
+    answered: bool = False
+    feedback: list[str] = []
+
+
+class PaperResultOut(BaseModel):
+    """A student's own result on a paper. Scores awaiting review are not counted yet."""
+
+    paper_id: int
+    title: str
+    total: float
+    out_of: float
+    percentage: float
+    pending_review: int
+    submitted: bool
+    items: list[PaperResultItem]
+
+
+class StudentResultRow(BaseModel):
+    student: str
+    scores: list[float | None] = Field(description="One entry per question, in paper order")
+    total: float
+    out_of: float
+    percentage: float
+    answered: int
+    pending_review: int
+
+
+class PaperResultsOut(BaseModel):
+    """Teacher view: every student's marks per question and total."""
+
+    paper_id: int
+    title: str
+    question_marks: list[float]
+    out_of: float
+    students: list[StudentResultRow]
+    average: float | None
+    highest: float | None
+    lowest: float | None

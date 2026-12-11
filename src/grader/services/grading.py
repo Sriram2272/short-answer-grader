@@ -19,6 +19,7 @@ from ..repositories import DocumentRepository, QuestionRepository, SubmissionRep
 from ..schemas import GradeOut, PointBreakdown
 from .engine import Engine
 from .materials import retrieve_for_owner
+from .questions import QuestionService
 
 
 def rubric_of(q: Question) -> list[RubricPoint] | None:
@@ -157,7 +158,10 @@ class GradingService:
 
     async def submit(self, question_id: int, student: User, answer: str) -> Submission:
         q = await self.questions.get(question_id)
-        if q is None or (not q.is_published and student.role == Role.student):
+        if q is None or (
+            student.role == Role.student
+            and not await QuestionService(self.s).visible_to_students(q)
+        ):
             raise NotFoundError("question not found")
         sub = await self.grade_and_store(q, answer, student_id=student.id)
         await self.s.commit()

@@ -90,6 +90,33 @@ class BatchService:
         task.add_done_callback(_tasks.discard)
         return job
 
+    async def start_many(
+        self,
+        owner: User,
+        filename: str,
+        per_question: list[tuple[int, list[tuple[str | None, str]]]],
+    ) -> list[BatchJob]:
+        """One job per question (a whole question paper), run one after another."""
+        jobs = [
+            await self.jobs.add(
+                BatchJob(
+                    owner_id=owner.id, question_id=qid, filename=filename[:255], total=len(rows)
+                )
+            )
+            for qid, rows in per_question
+        ]
+        await self.s.commit()
+        plan = [(job.id, rows) for job, (_, rows) in zip(jobs, per_question, strict=True)]
+
+        async def run_all() -> None:
+            for job_id, rows in plan:
+                await run_job(self.factory, self.engine, self.settings, job_id, rows)
+
+        task = asyncio.create_task(run_all())
+        _tasks.add(task)
+        task.add_done_callback(_tasks.discard)
+        return jobs
+
     async def get(self, owner: User, job_id: int) -> BatchJob:
         job = await self.jobs.get(job_id)
         if job is None or (owner.role != Role.admin and job.owner_id != owner.id):

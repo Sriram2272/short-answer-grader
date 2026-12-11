@@ -5,10 +5,12 @@ import { api, errorMessage } from '../../api/client';
 import type { QuestionCreate, RetrievedPassage } from '../../api/types';
 import { RubricEditor } from '../../components/RubricEditor';
 import { Button, Card, ErrorAlert, Field, Notice, PageHeader, Spinner, inputClass } from '../../components/ui';
+import { SubjectSelect } from '../../components/SubjectSelect';
 import { checkRubric, rowsFromPoints, rowsToPoints } from '../../lib/rubric';
 import type { RubricRow } from '../../lib/rubric';
 
 interface FormState {
+  subjectId: string;
   title: string;
   prompt: string;
   referenceAnswer: string;
@@ -19,6 +21,7 @@ interface FormState {
 }
 
 const EMPTY: FormState = {
+  subjectId: '',
   title: '',
   prompt: '',
   referenceAnswer: '',
@@ -54,6 +57,7 @@ export function QuestionFormPage() {
       .then((q) => {
         if (cancelled) return;
         setForm({
+          subjectId: q.subject_id ? String(q.subject_id) : '',
           title: q.title,
           prompt: q.prompt,
           referenceAnswer: q.reference_answer,
@@ -108,6 +112,7 @@ export function QuestionFormPage() {
     setSaving(true);
     setError(null);
     const body: QuestionCreate = {
+      subject_id: form.subjectId ? Number(form.subjectId) : null,
       title: form.title.trim(),
       prompt: form.prompt.trim(),
       reference_answer: form.referenceAnswer.trim(),
@@ -133,6 +138,7 @@ export function QuestionFormPage() {
       <PageHeader title={questionId === null ? 'New question' : 'Edit question'} />
       <form onSubmit={onSubmit} className="space-y-5">
         <Card className="space-y-4">
+          <SubjectSelect value={form.subjectId} onChange={(v) => set('subjectId', v)} />
           <Field label="Title" htmlFor="title">
             <input
               id="title"
