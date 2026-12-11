@@ -525,3 +525,34 @@ async def test_turnstile_guards_login_and_register_when_enabled(settings, monkey
         r = await c.post(f"{P}/auth/token", data=form, headers={"X-Turnstile-Token": "good"})
         assert r.status_code == 200
     assert calls == ["", "good", "", "good"]
+
+
+async def test_image_captcha_guards_login_when_enabled(settings, monkeypatch):
+    import httpx as _httpx
+
+    from grader.api.main import create_app
+    from grader.api.routers import auth as auth_router
+
+    answers: list[str] = []
+    real = auth_router.new_captcha
+
+    def spy(s):
+        cid, image, answer = real(s)
+        answers.append(answer)
+        return cid, image, answer
+
+    monkeypatch.setattr(auth_router, "new_captcha", spy)
+    settings.captcha_enabled = True
+    app = create_app(settings)
+    async with (
+        app.router.lifespan_context(app),
+        _httpx.AsyncClient(transport=_httpx.ASGITransport(app=app), base_url="http://test") as c,
+    ):
+        form = {"username": "admin@example.com", "password": "adminpass123"}
+        r = await c.post(f"{P}/auth/token", data=form)
+        assert r.status_code == 403 and r.json()["error"]["code"] == "captcha_failed"
+        cap = (await c.get(f"{P}/auth/captcha")).json()
+        assert cap["enabled"] is True and cap["image"].startswith("data:image/png")
+        h = {"X-Captcha-Id": cap["captcha_id"], "X-Captcha-Answer": answers[-1]}
+        assert (await c.post(f"{P}/auth/token", data=form, headers=h)).status_code == 200
+        assert (await c.post(f"{P}/auth/token", data=form, headers=h)).status_code == 403

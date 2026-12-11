@@ -103,3 +103,10 @@ hostnames, then set:
 
 The API then rejects `POST /auth/token` and `POST /auth/register` (403 `captcha_failed`) unless the
 `X-Turnstile-Token` header holds a token Cloudflare confirms. With neither variable set, nothing changes.
+
+## Built-in image captcha
+
+Set `CAPTCHA_ENABLED=true` on the API. The login and register pages then show a five-character
+image from `GET /auth/captcha`; the answer goes back in `X-Captcha-Id` and `X-Captcha-Answer`.
+Each image is single use and expires after five minutes. No third-party account is needed, and it
+can run alongside Turnstile.

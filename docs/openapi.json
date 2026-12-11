@@ -101,6 +101,27 @@
         }
       }
     },
+    "/api/v1/auth/captcha": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "A new image captcha for login and registration",
+        "operationId": "captcha_api_v1_auth_captcha_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptchaOut"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/register": {
       "post": {
         "tags": [
@@ -126,6 +147,40 @@
               "title": "X-Turnstile-Token"
             },
             "description": "Cloudflare Turnstile token; required when the server has Turnstile enabled"
+          },
+          {
+            "name": "X-Captcha-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Captcha-Id"
+            }
+          },
+          {
+            "name": "X-Captcha-Answer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Captcha-Answer"
+            }
           }
         ],
         "requestBody": {
@@ -207,6 +262,40 @@
               "title": "X-Turnstile-Token"
             },
             "description": "Cloudflare Turnstile token; required when the server has Turnstile enabled"
+          },
+          {
+            "name": "X-Captcha-Id",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 1000
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Captcha-Id"
+            }
+          },
+          {
+            "name": "X-Captcha-Answer",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 20
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Captcha-Answer"
+            }
           }
         ],
         "requestBody": {
@@ -2952,6 +3041,32 @@
           "file"
         ],
         "title": "Body_upload_batch_api_v1_questions__question_id__batch_post"
+      },
+      "CaptchaOut": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "description": "Whether login and registration require the captcha"
+          },
+          "captcha_id": {
+            "type": "string",
+            "title": "Captcha Id",
+            "description": "Send back in the X-Captcha-Id header"
+          },
+          "image": {
+            "type": "string",
+            "title": "Image",
+            "description": "PNG data URL to show the user"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "captcha_id",
+          "image"
+        ],
+        "title": "CaptchaOut"
       },
       "DailyCount": {
         "properties": {

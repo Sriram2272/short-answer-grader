@@ -7,8 +7,9 @@ from fastapi.security import OAuth2PasswordRequestForm
 
 from ...db.models import Role
 from ...repositories import UserRepository
-from ...schemas import AdminCreateUser, RegisterRequest, TokenResponse, UserOut
+from ...schemas import AdminCreateUser, CaptchaOut, RegisterRequest, TokenResponse, UserOut
 from ...services.auth import AuthService
+from ...services.captcha import new_captcha, verify_captcha
 from ...services.turnstile import verify_turnstile
 from ..deps import Admin, CurrentUser, SessionDep, SettingsDep
 from ..limits import AUTH_LIMIT, limiter
@@ -25,8 +26,23 @@ TurnstileHeader = Annotated[
 ]
 
 
+CaptchaIdHeader = Annotated[str | None, Header(alias="X-Captcha-Id", max_length=1000)]
+CaptchaAnswerHeader = Annotated[str | None, Header(alias="X-Captcha-Answer", max_length=20)]
+
+
 def _client_ip(request: Request) -> str | None:
     return request.client.host if request.client else None
+
+
+@router.get(
+    "/auth/captcha",
+    response_model=CaptchaOut,
+    summary="A new image captcha for login and registration",
+)
+@limiter.limit(AUTH_LIMIT)
+async def captcha(request: Request, settings: SettingsDep) -> CaptchaOut:
+    captcha_id, image, _ = new_captcha(settings)
+    return CaptchaOut(enabled=settings.captcha_enabled, captcha_id=captcha_id, image=image)
 
 
 @router.post(
@@ -43,7 +59,10 @@ async def register(
     session: SessionDep,
     settings: SettingsDep,
     turnstile_token: TurnstileHeader = None,
+    captcha_id: CaptchaIdHeader = None,
+    captcha_answer: CaptchaAnswerHeader = None,
 ) -> UserOut:
+    verify_captcha(settings, captcha_id, captcha_answer)
     await verify_turnstile(settings, turnstile_token, _client_ip(request))
     user = await AuthService(session, settings).register(
         body.email, body.password, Role(body.role), body.full_name
@@ -64,7 +83,10 @@ async def token(
     session: SessionDep,
     settings: SettingsDep,
     turnstile_token: TurnstileHeader = None,
+    captcha_id: CaptchaIdHeader = None,
+    captcha_answer: CaptchaAnswerHeader = None,
 ) -> TokenResponse:
+    verify_captcha(settings, captcha_id, captcha_answer)
     await verify_turnstile(settings, turnstile_token, _client_ip(request))
     access, ttl = await AuthService(session, settings).login(form.username, form.password)
     return TokenResponse(access_token=access, expires_in=ttl)

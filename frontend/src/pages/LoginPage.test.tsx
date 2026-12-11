@@ -23,13 +23,13 @@ describe('LoginPage', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('shows the server as online once /health answers', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 'ok' })));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ status: 'ok' }))));
     renderPage();
     expect(await screen.findByText('Server online')).toBeInTheDocument();
   });
 
   it('fills a demo account and toggles password visibility', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ status: 'ok' })));
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(json({ status: 'ok' }))));
     renderPage();
     await userEvent.click(screen.getByRole('button', { name: 'Teacher demo' }));
     expect(screen.getByLabelText('Email')).toHaveValue('demo.teacher@example.edu');

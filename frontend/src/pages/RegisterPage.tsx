@@ -6,6 +6,8 @@ import { homePath, useAuth } from '../auth/AuthContext';
 import { Button, ErrorAlert, Field, inputClass } from '../components/ui';
 import { TURNSTILE_SITE_KEY, Turnstile } from '../components/Turnstile';
 import type { TurnstileHandle } from '../components/Turnstile';
+import { ImageCaptcha } from '../components/ImageCaptcha';
+import type { CaptchaValue, ImageCaptchaHandle } from '../components/ImageCaptcha';
 import { AuthShell } from './AuthShell';
 
 export function RegisterPage() {
@@ -19,6 +21,14 @@ export function RegisterPage() {
   const [busy, setBusy] = useState(false);
   const [captcha, setCaptcha] = useState('');
   const captchaRef = useRef<TurnstileHandle>(null);
+  const [imgCaptcha, setImgCaptcha] = useState<CaptchaValue>({ enabled: false, id: '', answer: '' });
+  const imgCaptchaRef = useRef<ImageCaptchaHandle>(null);
+  const check = {
+    turnstileToken: captcha || undefined,
+    captchaId: imgCaptcha.enabled ? imgCaptcha.id : undefined,
+    captchaAnswer: imgCaptcha.enabled ? imgCaptcha.answer : undefined,
+  };
+  const checkReady = (!TURNSTILE_SITE_KEY || !!captcha) && (!imgCaptcha.enabled || imgCaptcha.answer.length === 5);
 
   if (user) return <Navigate to={homePath(user.role)} replace />;
 
@@ -27,12 +37,13 @@ export function RegisterPage() {
     setBusy(true);
     setError(null);
     try {
-      const me = await register({ email, password, full_name: fullName.trim(), role }, captcha || undefined);
+      const me = await register({ email, password, full_name: fullName.trim(), role }, check);
       if (me) navigate(homePath(me.role), { replace: true });
       else navigate('/login', { replace: true, state: { registeredEmail: email.trim() } });
     } catch (err) {
       setError(errorMessage(err));
       captchaRef.current?.reset();
+      imgCaptchaRef.current?.reset();
     } finally {
       setBusy(false);
     }
@@ -93,8 +104,9 @@ export function RegisterPage() {
             ))}
           </div>
         </fieldset>
+        <ImageCaptcha ref={imgCaptchaRef} onChange={setImgCaptcha} />
         <Turnstile ref={captchaRef} onToken={setCaptcha} onError={setError} />
-        <Button type="submit" className="w-full" disabled={busy || (!!TURNSTILE_SITE_KEY && !captcha)}>
+        <Button type="submit" className="w-full" disabled={busy || !checkReady}>
           {busy ? 'Creating account…' : 'Register'}
         </Button>
       </form>
