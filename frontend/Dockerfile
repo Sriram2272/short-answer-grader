@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.7
 # Static build of the SPA served by unprivileged nginx. VITE_API_URL is baked in at build time.
-FROM node:22-alpine AS build
+FROM node:26-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
